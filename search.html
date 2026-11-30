@@ -95,7 +95,7 @@
                 <label class="block text-xs font-bold text-slate-400 mb-1">KATA KUNCI / SCAN</label>
                 <div class="flex">
                     <input type="text" id="filterKeyword" onkeyup="applyFilterD()" placeholder="Ketik pencarian..." class="w-full bg-slate-900 border border-slate-600 rounded-l p-2 text-sm focus:outline-none focus:border-blue-500">
-                    <button class="bg-cyan-500 hover:bg-cyan-600 text-slate-900 font-bold px-3 rounded-r text-sm"><i class="fas fa-camera"></i> SCAN</button>
+                    <button type="button" onclick="scanCari()" class="bg-cyan-500 hover:bg-cyan-600 text-slate-900 font-bold px-3 rounded-r text-sm"><i class="fas fa-camera"></i> SCAN</button>
                 </div>
             </div>
         </div>
@@ -152,6 +152,43 @@
     <script src="menu-grup.js"></script>
     <script src="kirim-api.js"></script>
     <script>Auth.guard("DATAADMIN"); if (KirimApi.ok()) { document.getElementById("apiTombol").style.display = "flex"; }</script>
+    <script>
+    // Scan barcode / QR (SN, P-SN, CID) -> isi kolom pencarian. Kamera belakang; bisa juga dari foto.
+    function scanCari() {
+        function muat() { return new Promise(function (ok, gagal) {
+            if (window.Html5Qrcode) return ok();
+            var s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js";
+            s.onload = ok; s.onerror = function () { gagal(); }; document.head.appendChild(s);
+        }); }
+        muat().then(function () {
+            var F = Html5QrcodeSupportedFormats, conf = { formatsToSupport: [F.CODE_128, F.CODE_39, F.CODE_93, F.CODABAR, F.EAN_13, F.EAN_8, F.ITF, F.UPC_A, F.QR_CODE, F.DATA_MATRIX], verbose: false, experimentalFeatures: { useBarCodeDetectorIfSupported: true } };
+            var ov = document.createElement("div");
+            ov.style.cssText = "position:fixed;inset:0;background:#000;z-index:3000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px";
+            ov.innerHTML = '<div style="color:#fff;font-weight:700;margin-bottom:8px">Scan barcode / QR</div><div id="cariReader" style="width:100%;max-width:480px"></div><div id="cariFile" style="display:none"></div>' +
+                '<div id="cariSt" style="color:#cbd5e1;font-size:13px;margin:8px 0;text-align:center">Arahkan kamera ke barcode, dekatkan sampai terbaca...</div>' +
+                '<div style="display:flex;gap:8px"><button type="button" data-x="batal" style="background:#fff;color:#000;font-weight:700;padding:8px 16px;border-radius:6px">Batal</button>' +
+                '<label style="background:#06b6d4;color:#0f172a;font-weight:700;padding:8px 16px;border-radius:6px;cursor:pointer">Scan dari foto<input type="file" accept="image/*" hidden data-x="file"></label></div>';
+            document.body.appendChild(ov);
+            var sc = new Html5Qrcode("cariReader", conf), jalan = false, selesai = false;
+            function st(t) { document.getElementById("cariSt").textContent = t; }
+            function tutup() { return (jalan ? sc.stop().catch(function () {}) : Promise.resolve()).then(function () { try { sc.clear(); } catch (e) {} ov.remove(); }); }
+            function hasil(txt) {
+                if (selesai) return; selesai = true;
+                var kode = String(txt || "").trim().replace(/^(P-?SN|S\/N|SN)[:=]/i, "");
+                tutup().then(function () { var k = document.getElementById("filterKeyword"); k.value = kode; applyFilter(); });
+            }
+            ov.addEventListener("click", function (e) { if (e.target.getAttribute("data-x") === "batal" && !selesai) { selesai = true; tutup(); } });
+            ov.querySelector('input[data-x="file"]').addEventListener("change", function (e) {
+                var f = e.target.files[0]; if (!f) return; st("Membaca foto...");
+                (jalan ? sc.stop().then(function () { jalan = false; }).catch(function () {}) : Promise.resolve())
+                    .then(function () { return new Html5Qrcode("cariFile", conf).scanFile(f, false); }).then(hasil)
+                    .catch(function () { st("Barcode tidak terbaca di foto. Dekatkan dan pastikan terang, atau ketik manual."); });
+            });
+            sc.start({ facingMode: "environment" }, { fps: 12, qrbox: function (w, h) { return { width: Math.floor(w * 0.9), height: Math.floor(Math.min(h * 0.5, w * 0.4)) }; }, videoConstraints: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } } }, hasil, function () {})
+                .then(function () { jalan = true; }).catch(function () { st("Kamera tidak bisa dibuka. Izinkan akses kamera di browser, atau pakai Scan dari foto / ketik manual."); });
+        }).catch(function () { alert("Pustaka scanner gagal dimuat. Cek koneksi internet."); });
+    }
+    </script>
     <script>
         const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzsS4-LPktyuUKoC6Cf6TERV498wqvm31frvD7-W0gFhrCb9fkgwVBjAHeLrEeVMd25/exec"; 
         
