@@ -339,29 +339,21 @@
       }
       
       readerDiv.style.display = "block";
-      html5QrcodeScannerModal = new Html5QrcodeScanner("readerModal", { fps: 10, qrbox: {width: 250, height: 250} }, false);
-      html5QrcodeScannerModal.render((decodedText, decodedResult) => {
-          // Ketika berhasil scan barcode
+      html5QrcodeScannerModal = new Html5Qrcode("readerModal");   // langsung minta kamera BELAKANG (widget bawaan memilih kamera pertama = depan)
+      html5QrcodeScannerModal.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 250, height: 250 } }, (decodedText) => {
           document.getElementById('inputModalVerif').value = decodedText;
           stopKameraModal();
           prosesModalVerif(); // Otomatis trigger kecocokan
-      }, (error) => {});
+      }, () => {}).catch(() => { stopKameraModal(); alert('Kamera tidak bisa dibuka. Izinkan akses kamera di browser, atau ketik SN/CID manual.'); });
     }
 
     // FUNGSI MEMATIKAN KAMERA DI DALAM MODAL
     function stopKameraModal() {
-      const readerDiv = document.getElementById('readerModal');
-      if (html5QrcodeScannerModal) {
-        html5QrcodeScannerModal.clear().then(() => {
-          html5QrcodeScannerModal = null;
-          readerDiv.style.display = "none";
-        }).catch(e => {
-          html5QrcodeScannerModal = null;
-          readerDiv.style.display = "none";
-        });
-      } else {
-         readerDiv.style.display = "none";
-      }
+      const readerDiv = document.getElementById('readerModal'), sc = html5QrcodeScannerModal;
+      html5QrcodeScannerModal = null;
+      const tutup = () => { readerDiv.style.display = "none"; };
+      if (!sc) return tutup();
+      Promise.resolve().then(() => (sc.isScanning ? sc.stop() : null)).then(() => sc.clear()).catch(() => {}).then(tutup);
     }
 
     // PROSES PENCOCOKAN DAN PINDAH OTOMATIS KE BARIS 2
