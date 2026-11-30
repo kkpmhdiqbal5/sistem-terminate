@@ -39,7 +39,7 @@ const TM_LABEL = {
   SUMBER: 'SUMBER', ARSIP: 'ARSIP', DIEDITOLEH: 'DIEDIT OLEH', DIEDITWAKTU: 'DIEDIT WAKTU',
   PHONE: 'PHONE', WAKTUKIRIM: 'WAKTU KIRIM', WAKTUBALAS: 'WAKTU BALAS', PESANTERAKHIR: 'PESAN TERAKHIR', FOTORUMAH: 'FOTO RUMAH', ARAH: 'ARAH', ISI: 'ISI', DIKIRIMOLEH: 'DIKIRIM OLEH', DIKIRIMAPI: 'DIKIRIM API',
   ODPTERDEKAT: 'ODP TERDEKAT', JARAKM: 'JARAK (M)', ODPDATA: 'ODP DATA', KOORDINAT: 'KOORDINAT', LINKMAPS: 'LINK MAPS',
-  SHERLOCK: 'SHERLOCK', FOTOBUKTI: 'FOTO BUKTI', JMLINGAT: 'JML INGAT', WAKTUINGAT: 'WAKTU INGAT', VERIFSTOP: 'VERIF STOP', VERIFAMBIL: 'VERIF AMBIL'
+  SHERLOCK: 'SHERLOCK', FOTOBUKTI: 'FOTO BUKTI', JMLINGAT: 'JML INGAT', WAKTUINGAT: 'WAKTU INGAT', VERIFSTOP: 'VERIF STOP', VERIFAMBIL: 'VERIF AMBIL', JANJIBAYAR: 'JANJI BAYAR'
 };
 const TM_LOG_KEYS = ['ID', 'WAKTU', 'TANGGAL', 'ADMIN', 'TIM', 'JENIS', 'NAMA', 'CID', 'ODP', 'POP', 'SN', 'PSN', 'KET', 'VERIF', 'FOTO', 'DIEDITOLEH', 'DIEDITWAKTU', 'ARSIP'];
 // Judul kolom lain yang dianggap sama (setelah huruf besar & tanda baca dibuang)
@@ -206,7 +206,7 @@ function tmEnsureCols_(sh, keys) {
 }
 function tmCell_(k, v) {
   if (v === undefined || v === null) return '';
-  if ((k === 'CID' || k === 'SN' || k === 'PSN' || k === 'PHONE') && String(v) !== '') return "'" + String(v);   // simpan sebagai teks
+  if ((k === 'CID' || k === 'SN' || k === 'PSN' || k === 'PHONE' || k === 'JANJIBAYAR') && String(v) !== '') return "'" + String(v);   // simpan sebagai teks
   return v;
 }
 // Nilai sel sama dengan nilai yang akan ditulis? (supaya sel yang tidak berubah tidak ditulis ulang)
@@ -1421,6 +1421,9 @@ function pasangTriggerHarian() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'jalankanHarian').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('jalankanHarian').timeBased().everyDays(1).atHour(TM.JAM_TRIGGER).create();
   Logger.log('Trigger harian terpasang, jam ' + TM.JAM_TRIGGER);
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'ccTagihJanji_').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('ccTagihJanji_').timeBased().everyDays(1).atHour(9).create();     // tagih ulang janji bayar client, pagi hari
+  Logger.log('Trigger tagih janji bayar terpasang, jam 9');
 }
 
 // SN / P-SN untuk daftar CID (dibaca dari Baris 1, Baris 2, Instalasi, MT, Full Data, target; yang paling akhir menang)

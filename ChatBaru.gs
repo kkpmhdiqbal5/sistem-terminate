@@ -405,3 +405,42 @@ function ccBuktiManual_(d, au) {
   const siap = ccOtoB1_(cid);
   return { status: 'success', siap: siap, message: siap ? 'Tersimpan. Foto & lokasi lengkap: client otomatis masuk Baris 1 (siap diambil).' : 'Tersimpan. ' + ((ubah.FOTORUMAH || row.FOTORUMAH) ? '' : 'Foto rumah ') + ((ubah.SHERLOCK || row.SHERLOCK) ? '' : 'Lokasi ') + 'masih kurang, belum masuk Baris 1.' };
 }
+
+
+/* ---------- Kesulitan bayar: tanya kapan bisa bayar, tagih ulang pada tanggal itu ---------- */
+function ccTglIso_(v) {                                    // sel tanggal (Date / teks) -> 'yyyy-MM-dd' atau ''
+  if (v instanceof Date) return Utilities.formatDate(v, TM.TZ, 'yyyy-MM-dd');
+  const s = String(v || '').trim(); let m = /^(\d{4})-(\d\d)-(\d\d)/.exec(s); if (m) return m[1] + '-' + m[2] + '-' + m[3];
+  m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s); return m ? m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2) : '';
+}
+function ccTglJanjiOk_(v) {                                // tanggal janji sah: hari ini s/d 60 hari ke depan
+  const iso = ccTglIso_(v); if (!iso) return '';
+  const d = new Date(iso + 'T00:00:00Z'); if (isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== iso) return '';
+  const f = n => Utilities.formatDate(new Date(Date.now() + n * 864e5), TM.TZ, 'yyyy-MM-dd');
+  return iso >= f(0) && iso <= f(60) ? iso : '';
+}
+function ccTglIndo_(iso) { const p = String(iso).split('-'); return Number(p[2]) + ' ' + ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'][Number(p[1]) - 1]; }
+function ccTglDariTeks_(t) {                               // cadangan tanpa AI: besok / lusa / minggu depan / N hari lagi / tanggal N
+  t = String(t || '').toLowerCase();
+  const f = n => Utilities.formatDate(new Date(Date.now() + n * 864e5), TM.TZ, 'yyyy-MM-dd');
+  if (/\blusa\b/.test(t)) return f(2); if (/\bbesok\b/.test(t)) return f(1); if (/minggu\s+depan/.test(t)) return f(7);
+  let m = /(\d{1,2})\s*hari\s*lagi/.exec(t); if (m) return f(Number(m[1]));
+  m = /\b(?:tanggal|tgl)\s*(\d{1,2})\b/.exec(t); if (!m) return '';
+  const hari = f(0).split('-').map(Number), n = Number(m[1]);
+  let y = hari[0], b = hari[1]; if (n <= hari[2]) { b++; if (b > 12) { b = 1; y++; } }       // tanggal yang sudah lewat = bulan depan
+  return y + '-' + ('0' + b).slice(-2) + '-' + ('0' + n).slice(-2);
+}
+function ccTagihJanji_() {                                 // dipanggil trigger harian pagi (pasangTriggerHarian)
+  const hari = Utilities.formatDate(new Date(), TM.TZ, 'yyyy-MM-dd'), mulai = Date.now(); let n = 0;
+  tmRead_(CC.SH.CHAT).forEach(r => {
+    if (String(r.STATUS) !== 'JANJI_BAYAR' || String(r.AMBILALIH || '').toUpperCase() === 'YA') return;
+    const tgl = ccTglIso_(r.JANJIBAYAR); if (!tgl || tgl > hari) return;
+    if (n >= CC.MAX_KIRIM || Date.now() - mulai > CC.MAKS_DETIK * 1000) return;
+    const phone = String(r.PHONE), cid = tmCidDigit_(r.CID);
+    const teks = 'Selamat ' + ccSalam_() + ' Bapak/Ibu ' + (r.NAMA || '') + ', sesuai kesepakatan, hari ini jadwal pembayaran layanan internet ION Network. Apakah sudah bisa dibayarkan? Kalau belum, boleh kabari kapan kira-kira bisa ya 🙏';
+    const k = waKirim_(phone, teks, 'CHAT_CLIENT'); if (!k.ok) { Logger.log('tagih janji gagal ' + cid + ': ' + k.msg); return; }
+    tmUpdateRows_(CC.SH.CHAT, x => String(x.PHONE) === phone && tmCidDigit_(x.CID) === cid, { STATUS: 'KESULITAN_BAYAR', JANJIBAYAR: '', PESANTERAKHIR: teks.slice(0, 120) });   // balasannya (sudah bayar / tanggal baru) ditangani AI
+    tmLogChat_(phone, cid, 'OUT', teks); ccTahanBot_(phone); n++; CB_PAUSE();
+  });
+  return n;
+}
