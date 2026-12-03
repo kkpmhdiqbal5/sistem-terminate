@@ -130,6 +130,8 @@ async function mulai() {
         const pn = nomorAsli(m.key.senderPn || m.key.remoteJidAlt), mp = nomorAsli(m.key.participantPn || m.key.participantAlt);
         const body = { sender: jid, member: grupJid ? (mp || (m.key.participant || (m.key.fromMe ? PAIR_PHONE : '') || '').split('@')[0]) : '', pn: grupJid ? '' : pn, name: m.pushName || '', message: teks || 'non-text message', id: m.key.id, kunci: JSON.stringify(m.key), dariSaya: m.key.fromMe ? '1' : '', tipe: tk.join(',') };
         if (loc) body.location = loc.degreesLatitude + ',' + loc.degreesLongitude;
+        const rx = isi.reactionMessage;                                              // reaksi emoji orang pada sebuah pesan: grup PR memakainya untuk menandai data "sudah diambil"
+        if (rx && rx.key && rx.key.id) { body.reaksi_id = rx.key.id; body.reaksi = rx.text || ''; }
         if (img) {
           try {
             let buf;
