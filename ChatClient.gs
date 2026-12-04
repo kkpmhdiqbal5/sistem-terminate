@@ -21,7 +21,7 @@ const CC = {
   MAX_HARI: 30,          // batas pesan ke client per hari (semua akun), agar nomor WA aman
   MAX_LAPORAN_HARI: 20,  // batas pesan laporan per hari dari nomor WA laporan
   MAKS_DETIK: 270,                 // batas waktu satu permintaan kirim massal
-  AKTIF: ['MENUNGGU_BALASAN', 'MINTA_FOTO', 'MINTA_BUKTI'],
+  AKTIF: ['MENUNGGU_BALASAN', 'MINTA_FOTO', 'MINTA_BUKTI', 'LANJUT'],      // LANJUT = sudah bilang lanjut, menunggu foto bukti (ikut diingatkan)
   TEKS_AWAL: 'Selamat siang Bapak/Ibu {nama}, kami dari ION Network. Mau memastikan sebentar, apakah internetnya masih lanjut berlangganan? ' +
              'Balas *LANJUT* kalau masih, atau *TIDAK* kalau mau berhenti ya. Terima kasih 🙏'
 };
@@ -664,6 +664,8 @@ function ccKirimClient2_(d, au) {
   return { status: 'success', terkirim: hasil.terkirim, dilewati: hasil.dilewati,
            message: 'Terkirim ' + hasil.terkirim + ' dari ' + items.length + ' client.' + (hasil.dilewati.length ? ' Dilewati ' + hasil.dilewati.length + '.' : '') };
 }
+// kontak terakhir (kirim awal / pengingat / balasan client atau admin) dalam ms; dipakai aturan 8 jam di halaman Chat Client
+function ccTerakhirMs_(r) { return [r.WAKTUINGAT, r.WAKTUKIRIM, r.WAKTUBALAS].filter(x => x instanceof Date).map(x => x.getTime()).sort((a, b) => b - a)[0] || 0; }
 function ccStatus_(d, au) {
   if (d.cid || d.phone) {
     const c = tmCidDigit_(d.cid), ph = String(d.phone || '');
@@ -674,7 +676,7 @@ function ccStatus_(d, au) {
   const kumpul = (nm, f) => { const o = {}; try { (f ? tmRead_(nm).filter(f) : tmRead_(nm)).forEach(r => { const c = tmCidDigit_(r.CID); if (c) o[c] = 1; }); } catch (e) { /* sheet belum ada */ } return o; };
   const b1 = kumpul(TM.SH.B1), dm = kumpul(TM.SH.DIAMBIL), lp = kumpul(TM.SH.LOG, r => r.JENIS === 'LANJUT');
   const rows = tmRead_(CC.SH.CHAT).filter(r => ccMilikku_(r, au)).map(r => ({ oleh: String(r.DIKIRIMOLEH || ''), api: au && au.role === 'ADMIN' ? String(r.DIKIRIMAPI || '').split('::').pop() : undefined, phone: String(r.PHONE || ''), cid: tmCidDigit_(r.CID), nama: String(r.NAMA || ''), odp: String(r.ODP || ''), pop: String(r.POP || ''), status: String(r.STATUS || ''),
-    kirim: tmWaktuTxt_(r.WAKTUKIRIM), balas: tmWaktuTxt_(r.WAKTUBALAS), terakhir: String(r.PESANTERAKHIR || ''), foto: String(r.FOTORUMAH || ''), sherlock: String(r.SHERLOCK || ''), bukti: String(r.FOTOBUKTI || ''), ingat: Number(r.JMLINGAT) || 0, janji: ccTglIso_(r.JANJIBAYAR), baris1: b1[tmCidDigit_(r.CID)] ? 'ya' : '', diambil: !!dm[tmCidDigit_(r.CID)], lapor: !!lp[tmCidDigit_(r.CID)], ambil: String(r.AMBILALIH || '').toUpperCase() === 'YA', ts: r.WAKTUBALAS instanceof Date ? r.WAKTUBALAS.getTime() : (r.WAKTUKIRIM instanceof Date ? r.WAKTUKIRIM.getTime() : 0) }));
+    kirim: tmWaktuTxt_(r.WAKTUKIRIM), balas: tmWaktuTxt_(r.WAKTUBALAS), terakhir: String(r.PESANTERAKHIR || ''), foto: String(r.FOTORUMAH || ''), sherlock: String(r.SHERLOCK || ''), bukti: String(r.FOTOBUKTI || ''), ingat: Number(r.JMLINGAT) || 0, last: ccTerakhirMs_(r), janji: ccTglIso_(r.JANJIBAYAR), baris1: b1[tmCidDigit_(r.CID)] ? 'ya' : '', diambil: !!dm[tmCidDigit_(r.CID)], lapor: !!lp[tmCidDigit_(r.CID)], ambil: String(r.AMBILALIH || '').toUpperCase() === 'YA', ts: r.WAKTUBALAS instanceof Date ? r.WAKTUBALAS.getTime() : (r.WAKTUKIRIM instanceof Date ? r.WAKTUKIRIM.getTime() : 0) }));
   rows.sort((a, b) => b.ts - a.ts);
   return { status: 'success', data: rows.slice(0, 400) };
 }
@@ -733,6 +735,7 @@ function waHookRoute_(e) {
     const dariSaya = g('dariSaya') === '1';       // gateway menandai pesan yang dikirim dari HP/WA Web nomor ini sendiri
     const flagKu = ['fromme', 'from_me', 'isfromme', 'outgoing', 'sent', 'direction', 'type'].some(k => { const v = String(b[k] != null ? b[k] : (e.parameter[k] != null ? e.parameter[k] : '')).toLowerCase(); return k === 'direction' || k === 'type' ? /^(out|outgoing|sent|send)$/.test(v) : v === 'true' || v === '1'; });
     const dariDevice = !grup && g('device') && ccNoHp_(g('device')) === ccNoHp_(sender);
+    if (!grup && g('reaksi_id') && tugasHook !== 'PR' && tugasHook !== 'LAPORAN') { const h = ccReaksiClient_(ccNoHp_(sender), g('reaksi'), dariSaya || flagKu || dariDevice); ccHookLog_(sender, 'reaksi ' + g('reaksi'), 'chat client -> ' + h); return out({ status: 'ok', reaksi: true }); }
     // gema kiriman KITA (bot / dashboard) wajib diperiksa lebih dulu, kalau tidak dianggap ketikan admin: chat jadi "Ditangani admin" dan bot berhenti membalas
     if (!grup && ccGemaKeluar_(ccNoHp_(sender), pesan)) { ccHookLog_(sender, pesan, 'diabaikan (gema pesan keluar kita sendiri)'); return out({ status: 'ok', abaikan: 'gema' }); }
     if (!grup && (flagKu || dariDevice || dariSaya)) {
@@ -1037,6 +1040,8 @@ function chatRoute_(d, au) {
     case 'terminateVerifAmbil': return ccVerifAmbil_(d, au);
     case 'terminateChatBukti': return ccBuktiManual_(d, au);
     case 'terminateChatLapor': return ccMasukLaporan_(d, au);
+    case 'terminateLanjutDaftar': return ccDaftarLanjut_(d, au);
+    case 'terminateKunjunganDaftar': return ccDaftarKunjungan_(au);
     case 'terminateChatAmbil': return ccAmbilAlih_(d, au);
     case 'terminateKirimLaporan': return ccKirimLaporan_(d, au);
     case 'terminateKirimTeks': return ccKirimTeks_(d, au);

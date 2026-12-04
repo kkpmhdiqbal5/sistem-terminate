@@ -125,7 +125,7 @@ async function mulai() {
         const img = isi.imageMessage || dok, loc = isi.locationMessage || isi.liveLocationMessage;
         const teks = isi.conversation || (isi.extendedTextMessage && isi.extendedTextMessage.text) || (img && img.caption) || '';
         const grupJid = jid.endsWith('@g.us'), tk = Object.keys(isi);
-        if (!grupJid && !teks && !img && !loc && tk.every(k => /^(reactionMessage|protocolMessage|senderKeyDistributionMessage|messageContextInfo)$/.test(k))) continue;   // reaksi / pesan sistem di chat pribadi bukan pesan client maupun admin
+        if (!grupJid && !teks && !img && !loc && tk.every(k => /^(reactionMessage|protocolMessage|senderKeyDistributionMessage|messageContextInfo)$/.test(k)) && !(m.key.fromMe && isi.reactionMessage)) continue;   // reaksi / pesan sistem di chat pribadi bukan pesan client maupun admin
         const nomorAsli = s => String(s || '').split('@')[0].split(':')[0];          // nomor telepon asli bila WhatsApp menyertakannya (chat dengan ID samaran @lid)
         const pn = nomorAsli(m.key.senderPn || m.key.remoteJidAlt), mp = nomorAsli(m.key.participantPn || m.key.participantAlt);
         const body = { sender: jid, member: grupJid ? (mp || (m.key.participant || (m.key.fromMe ? PAIR_PHONE : '') || '').split('@')[0]) : '', pn: grupJid ? '' : pn, name: m.pushName || '', message: teks || 'non-text message', id: m.key.id, kunci: JSON.stringify(m.key), dariSaya: m.key.fromMe ? '1' : '', tipe: tk.join(',') };

@@ -17,7 +17,10 @@
     { id: "dashboard", ic: "📊", t: "Dashboard", items: [
       { h: "admin.html", ic: "📊", t: "Dashboard", p: "DASHBOARD" },
       { h: "search.html?sumber=TERMINATE", ic: "🔎", t: "Cari Terminate", p: "DATAADMIN" },
-      { h: "search.html?sumber=CLIENT", ic: "👥", t: "Cari Client", p: "DATAADMIN" }] },
+      { h: "search.html?sumber=CLIENT", ic: "👥", t: "Cari Client", p: "DATAADMIN" },
+      { h: "lanjut-menunggu.html", ic: "🧾", t: "Lanjut - Menunggu dilapor", admin: true },     // khusus superadmin
+      { h: "lanjut-sudah.html", ic: "✅", t: "Lanjut - Sudah dilapor", admin: true },
+      { h: "perlu-kunjungan.html", ic: "🏠", t: "Perlu Kunjungan" }] },       // semua akun boleh melihat
     { id: "admin", ic: "⚙️", t: "Admin", admin: true, items: [            // sisa fitur admin
       { h: "terminate-impor.html", ic: "📥", t: "Impor WhatsApp", p: "TIMPOR" },
       { h: "bersih-data.html", ic: "🧹", t: "Bersihkan Data", p: "TIMPOR" },

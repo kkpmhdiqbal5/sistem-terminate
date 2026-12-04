@@ -3,7 +3,7 @@
  * Isi: cek koneksi webhook, lokasi (Sherlock), ubah status lanjut/berhenti, pengingat, kuota harian.
  * Butuh Terminate.gs dan ChatClient.gs versi terbaru.
  *****************************************************************/
-const CB = { MAX_INGAT: 3, JEDA_JAM: 4, SH_HOOK: 'WEBHOOK LOG' };
+const CB = { MAX_INGAT: 3, JEDA_JAM: 8, SH_HOOK: 'WEBHOOK LOG' };
 
 /* ---------- kuota harian (semua akun): pesan awal + pengingat ---------- */
 function ccSisaHari_() {
@@ -120,7 +120,7 @@ function ccUbahStatus_(d, au) {
     if (!row || !it.cid) { catatan.push(it.phone + ': data tidak ditemukan'); return; }
     const baru = st === 'LANJUT' ? 'MINTA_BUKTI' : (row.FOTORUMAH && row.SHERLOCK ? 'SIAP_DIAMBIL' : 'MINTA_FOTO');
     const sama = r => String(r.PHONE) === it.phone && tmCidDigit_(r.CID) === it.cid;
-    tmUpdateRows_(CC.SH.CHAT, sama, { STATUS: baru, JMLINGAT: 0, WAKTUBALAS: new Date() });
+    tmUpdateRows_(CC.SH.CHAT, sama, { STATUS: baru, JMLINGAT: 0 });
     if (st === 'LANJUT') {                       // lanjut: keluar dari Baris 1, masuk Baris 3 (superadmin yang mengambilnya untuk dibuat laporan)
       try {
         tmHapusCid_(TM.SH.B1, it.cid);
@@ -153,7 +153,7 @@ function ccVarian_(st, nama, row) {
       'Halo Bapak/Ibu ' + n + ', kami masih membutuhkan ' + kurang + ' untuk melengkapi data. Mohon sempatkan mengirimnya ketika ada waktu. Terima kasih 🙏',
       'Bapak/Ibu ' + n + ', sekadar mengingatkan dengan hormat: ' + kurang + ' belum kami terima. Mohon bantuannya, terima kasih 🙏'];
   }
-  if (st === 'MINTA_BUKTI') {
+  if (st === 'MINTA_BUKTI' || st === 'LANJUT') {
     return ['Selamat ' + s + ' Bapak/Ibu ' + n + ', mohon maaf mengganggu. Kami masih menunggu *foto bukti* langganan (misalnya bukti pembayaran/tagihan dengan nama dan CID terlihat). Terima kasih 🙏',
       'Permisi Bapak/Ibu ' + n + ', jika berkenan mohon kirimkan foto bukti pembayaran/tagihan Bapak/Ibu ya, untuk melengkapi data kami. Terima kasih banyak 🙏',
       'Halo Bapak/Ibu ' + n + ', data Bapak/Ibu tinggal menunggu foto bukti. Mohon dikirim saat sempat ya. Terima kasih atas kerja samanya 🙏'];
@@ -177,7 +177,7 @@ function ccIngatkan_(d, au) {
     if (CC.AKTIF.indexOf(st) < 0) { skip('tidak sedang menunggu balasan (' + st + ')'); continue; }
     const n = Number(row.JMLINGAT) || 0;
     if (n >= CB.MAX_INGAT) { skip('sudah ' + CB.MAX_INGAT + 'x diingatkan'); continue; }
-    const t = [row.WAKTUINGAT, row.WAKTUKIRIM].filter(x => x instanceof Date).map(x => x.getTime()).sort((a, b) => b - a)[0] || 0;
+    const t = ccTerakhirMs_(row);
     if (t && Date.now() - t < CB.JEDA_JAM * 3600 * 1000) { skip('belum ' + CB.JEDA_JAM + ' jam sejak pesan terakhir'); continue; }
     if (Date.now() - mulai > CC.MAKS_DETIK * 1000) { skip('waktu habis'); break; }
     const pernah = ccRiwayat_(it.phone, 40).filter(x => x.dari === 'kami').map(x => x.isi);
@@ -443,4 +443,49 @@ function ccTagihJanji_() {                                 // dipanggil trigger 
     tmLogChat_(phone, cid, 'OUT', teks); ccTahanBot_(phone); n++; CB_PAUSE();
   });
   return n;
+}
+
+
+/* ---------- Halaman dashboard: Lanjut (khusus superadmin) & Perlu Kunjungan (semua admin) ---------- */
+// jenis 'menunggu' = Baris 3 yang sudah ada foto bukti (siap dilaporkan superadmin); 'sudah' = client lanjut yang sudah dilaporkan (laporannya juga tertulis di sheet LANJUT BERLANGGANAN oleh gmProses_)
+function ccDaftarLanjut_(d, au) {
+  if (!au || au.role !== 'ADMIN') return tmErr_('Halaman ini hanya untuk superadmin.');
+  const chat = {}; tmRead_(CC.SH.CHAT).forEach(r => { const c = tmCidDigit_(r.CID); if (c) chat[c] = r; });
+  const waktu = v => v instanceof Date ? tmWaktuTxt_(v) : String(v || '');
+  let data;
+  if (d.jenis === 'sudah') {
+    data = Object.keys(chat).map(c => chat[c]).filter(r => String(r.STATUS) === 'LANJUT_DILAPOR')
+      .sort((a, b) => ((b.WAKTUBALAS instanceof Date ? b.WAKTUBALAS.getTime() : 0) - (a.WAKTUBALAS instanceof Date ? a.WAKTUBALAS.getTime() : 0)))
+      .map(r => ({ phone: String(r.PHONE || ''), cid: tmCidDigit_(r.CID), nama: String(r.NAMA || ''), odp: String(r.ODP || ''), pop: String(r.POP || ''), bukti: String(r.FOTOBUKTI || ''), waktu: waktu(r.WAKTUBALAS) }));
+  } else {
+    let b3 = []; try { b3 = tmRead_(TM.SH.B3); } catch (e) { b3 = []; }
+    data = b3.filter(r => r.FOTOBUKTI && tmCidDigit_(r.CID)).map(r => { const c = tmCidDigit_(r.CID), ch = chat[c] || {}; return { phone: String(r.PHONE || ch.PHONE || ''), cid: c, nama: String(r.NAMA || ch.NAMA || ''), odp: String(r.ODP || ch.ODP || ''), pop: String(r.POP || ch.POP || ''), bukti: String(r.FOTOBUKTI), waktu: waktu(r.WAKTU) }; });
+  }
+  return { status: 'success', data: data.slice(0, 400) };
+}
+
+// client yang BERHENTI lewat chat client dan sudah mengirim foto rumah atau Sherlock, perangkatnya belum diambil -> perlu dikunjungi teknisi
+function ccDaftarKunjungan_(au) {
+  const diambil = ccCidSet_(TM.SH.DIAMBIL);
+  const data = tmRead_(CC.SH.CHAT).filter(r => tmCidDigit_(r.CID) && ['MINTA_FOTO', 'FOTO_DITERIMA', 'BERHENTI', 'SIAP_DIAMBIL'].indexOf(String(r.STATUS)) >= 0
+      && (r.FOTORUMAH || r.SHERLOCK) && !diambil[tmCidDigit_(r.CID)])
+    .map(r => ({ phone: String(r.PHONE || ''), cid: tmCidDigit_(r.CID), nama: String(r.NAMA || ''), odp: String(r.ODP || ''), pop: String(r.POP || ''), foto: String(r.FOTORUMAH || ''), sherlock: String(r.SHERLOCK || ''),
+      status: String(r.STATUS), oleh: String(r.DIKIRIMOLEH || ''), waktu: tmWaktuTxt_(r.WAKTUBALAS) }));
+  return { status: 'success', data: data.slice(0, 400) };
+}
+
+// reaksi ✅ / 👍 yang SAYA pasang di WhatsApp pada chat client (sherlock, foto, atau chat terakhir) = data client berhenti itu sudah saya ambil
+function ccReaksiClient_(phone, emoji, dariSaya) {
+  if (!dariSaya) return 'reaksi dari client, diabaikan';
+  if (!emoji) return 'reaksi dicabut / kosong, diabaikan';
+  if (!/^(\uD83D\uDC4D|\u2705|\u2714|\u2611)/.test(String(emoji))) return 'reaksi ' + emoji + ' bukan tanda diambil (hanya \uD83D\uDC4D / \u2705), diabaikan';
+  const rows = tmRead_(CC.SH.CHAT).filter(r => String(r.PHONE) === phone && tmCidDigit_(r.CID) && ['MINTA_FOTO', 'FOTO_DITERIMA', 'BERHENTI', 'SIAP_DIAMBIL'].indexOf(String(r.STATUS)) >= 0);
+  if (!rows.length) return 'reaksi ' + emoji + ': tidak ada client berhenti di chat ini, diabaikan';
+  rows.forEach(r => {
+    const c = tmCidDigit_(r.CID);
+    try { tmHapusCid_(TM.SH.B1, c); } catch (e) { Logger.log('reaksi hapus Baris 1: ' + e.message); }
+    ccStatusChatCid_(c, 'BERHENTI_DILAPOR');
+    tmLogChat_(phone, c, 'OUT', '[admin memberi reaksi ' + emoji + ': sudah diambil, dihapus dari Baris 1]');
+  });
+  return 'reaksi ' + emoji + ': ' + rows.length + ' client ditandai sudah diambil';
 }

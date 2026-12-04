@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Perlu Kunjungan - Sistem Terminate</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="auth.js"></script>
+  <script src="menu-grup.js"></script>
+  <script src="terminate-core.js"></script>
+  <style>.thumb{width:84px;height:84px;object-fit:cover;border-radius:8px;border:1px solid #2a385b}</style>
+</head>
+<body>
+  <div class="container px-3 pt-3" style="max-width:900px">
+    <div class="card-custom p-3 mb-3">
+      <div class="fw-bold text-white mb-1">🏠 Perlu Kunjungan</div>
+      <div class="kecil mb-2">Client yang <b>berhenti berlangganan</b> lewat chat client dan sudah mengirim <b>foto rumah atau lokasi (Sherlock)</b>, perangkatnya belum diambil. Bisa dilihat semua akun.</div>
+      <div class="row g-2">
+        <div class="col-8"><input id="cari" class="form-control form-control-dark" placeholder="Cari nama / CID / ODP / nomor HP..."></div>
+        <div class="col-4"><button id="btnMuat" class="btn btn-info btn-sm w-100 fw-bold py-2">🔄 Muat</button></div>
+      </div>
+      
+      <div id="pesan" class="mt-2"></div>
+    </div>
+    <div id="jumlah" class="small text-info mb-2"></div>
+    <div id="daftar"></div>
+  </div>
+  <script>
+    var S = TMC.init({ active: 'kunjungan', title: '🏠 Perlu Kunjungan' });
+    
+    var $ = function (id) { return document.getElementById(id); }, esc = TMC.esc, DATA = [];
+    function pesan(t, j) { $('pesan').innerHTML = t ? '<div class="alert alert-' + j + ' py-2 mb-0 small">' + esc(t) + '</div>' : ''; }
+    function foto(u) { var t = TMC.thumb(u, 200); return t ? '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img class="thumb" src="' + esc(t) + '" alt="Foto"></a>' : '<div class="thumb d-flex align-items-center justify-content-center text-secondary small">tanpa foto</div>'; }
+    function deb(f, t) { var h; return function () { clearTimeout(h); h = setTimeout(f, t || 250); }; }
+    function cocok(x) { var q = $('cari').value.trim().toLowerCase(); return !q || [x.nama, x.cid, x.odp, x.pop, x.phone].join(' ').toLowerCase().indexOf(q) >= 0; }
+    function wa(p) { return p ? '<a href="https://wa.me/' + esc(p.replace(/\D/g, '')) + '" target="_blank" rel="noopener" class="text-success">' + esc(p) + '</a>' : ''; }
+    function muat() {
+      $('daftar').innerHTML = '<div class="text-secondary small">Memuat...</div>';
+      TMC.api('terminateKunjunganDaftar').then(function (r) {
+        if (!r || r.status !== 'success') { $('daftar').innerHTML = ''; return pesan((r && r.message) || 'Gagal memuat.', 'danger'); }
+        pesan(''); DATA = r.data || []; gambar();
+      }).catch(function () { pesan('Gagal terhubung ke server.', 'danger'); });
+    }
+    function peta(s) { return /^https?:\/\//.test(s) ? s : (/^-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?$/.test(s) ? 'https://maps.google.com/?q=' + encodeURIComponent(s) : ''); }
+    function gambar() {
+      var L = DATA.filter(cocok); $('jumlah').textContent = L.length + ' dari ' + DATA.length + ' client perlu dikunjungi';
+      $('daftar').innerHTML = L.length ? L.map(function (x) {
+        var lk = peta(x.sherlock), lengkap = x.foto && x.sherlock;
+        return '<div class="card-custom p-3 mb-2"><div class="d-flex gap-3">' + foto(x.foto) + '<div class="small flex-grow-1"><div class="fw-bold text-white">' + esc(x.nama || '(tanpa nama)') + ' <span class="badge ' + (lengkap ? 'bg-success' : 'bg-warning text-dark') + '">' + (lengkap ? 'foto & lokasi lengkap' : (x.foto ? 'foto saja' : 'lokasi saja')) + '</span></div>' +
+          '<div class="text-secondary">CID ' + esc(x.cid) + ' | ' + esc(x.odp || '-') + ' | ' + esc(x.pop || '-') + '</div><div>' + wa(x.phone) + '</div>' +
+          '<div class="mt-1">' + (lk ? '<a class="btn btn-sm btn-outline-info" href="' + esc(lk) + '" target="_blank" rel="noopener">📍 Buka lokasi (Sherlock)</a>' : '<span class="text-secondary">📍 lokasi belum ada</span>') + '</div>' +
+          (x.waktu ? '<div class="kecil">terakhir ' + esc(x.waktu) + (x.oleh ? ' | dikirim oleh ' + esc(x.oleh) : '') + '</div>' : '') + '</div></div></div>';
+      }).join('') : '<div class="text-secondary small">Tidak ada client yang perlu dikunjungi.</div>';
+    }
+    $('cari').addEventListener('input', deb(gambar)); $('btnMuat').onclick = muat; muat();
+  </script>
+</body>
+</html>
