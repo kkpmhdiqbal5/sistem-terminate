@@ -515,6 +515,20 @@ function gmPrTerima_(m) {
   const nm = /nama\s*(?:lama|pelanggan|klien|cust\w*)\s*[:\-]?\s*(.+)/i.exec(teks) || /^[\s\W]*(?:a\/n|an|nama)\s*[:\-]\s*(.+)/im.exec(teks);
   const cidM = /\b(\d{12})\b/.exec(teks);
   if (!lok && !foto && !nm && !cidM && (teks.length < 2 || /^non-text message$/i.test(teks))) { ccHookLog_(m.grup, teks, 'grup PR: tanpa isi yang bisa dibaca (lokasi=' + (m.lokasi || 'kosong') + ', url=' + (m.media ? 'ada' : 'kosong') + ', tipe=' + (m.ext || '-') + ') - Fonnte tidak mengirim isi pin/foto?'); return; }
+  // foto yang sama datang dua kali (WhatsApp HD mengirim salinan kedua dengan ID pesan lain): bukan data baru, cukup catat kuncinya supaya reaksi di salinan mana pun terbaca
+  const kFoto = foto ? 'prf_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, m.grup + '|' + member + '|' + teks)).slice(0, 30) : '';
+  const idDup = kFoto ? CacheService.getScriptCache().get(kFoto) : '';
+  if (idDup) {
+    try {
+      const kk = JSON.parse(m.kunci || 'null');
+      if (kk && kk.id) gmKunci(() => {
+        const r0 = tmRead_(GM_SH_PR).filter(x => String(x.ID) === idDup).pop(); if (!r0) return;
+        const lama = (() => { try { return JSON.parse(r0.KUNCI || '[]'); } catch (e) { return []; } })();
+        if (!lama.some(x => x.id === kk.id)) { lama.push({ remoteJid: kk.remoteJid, id: kk.id, participant: kk.participant, fromMe: !!kk.fromMe }); tmUpdateRows_(GM_SH_PR, x => String(x.ID) === idDup, { KUNCI: JSON.stringify(lama.slice(-8)) }); }
+      });
+    } catch (e) { /* kunci tidak terbaca */ }
+    ccHookLog_(m.grup, teks.slice(0, 80), 'grup PR -> foto kembar (salinan kedua), digabung ke data yang sama'); return;
+  }
   GM_FOTO_GALAT = '';
   const fotoDrive = foto ? gmFoto_(foto) : '';
   if (foto && !fotoDrive) ccHookLog_(m.grup, '[foto]', 'grup PR: foto GAGAL disimpan - ' + (GM_FOTO_GALAT || 'sebab tidak diketahui'));
@@ -588,6 +602,7 @@ function gmPrTerima_(m) {
       const kirim = !namaF && !cid ? 'pertanyaan ODP ditunda sampai nama dikirim' : gmPrKirim_(m.grup, '🤖 Halo ' + row.PENGIRIM + ' data *' + namaF + '* masuk daftar pengambilan.\nODP terdekat dari lokasi: *' + (odp || 'tidak ketemu') + '*' + (jarak !== '' ? ' (' + jarak + ' m)' : '') + (k && k.odp && t && tmNorm_(k.odp) !== tmNorm_(t.odp) ? '\nODP di data client: ' + k.odp : '') + '\nBenar? Balas *ya*, atau tulis ODP yang benar.', row.MEMBER);
       hasil = 'masuk Baris 1: ' + namaF + ' / ODP ' + (odp || '-') + ' (' + catatan + '); ' + kirim;
     } else hasil = 'dicatat dari ' + pengirim + ' (' + [gmPrLok_(row) ? 'lokasi' : '', row.NAMA || row.CID ? 'nama/CID' : '', row.FOTO ? 'foto' : ''].filter(Boolean).join(', ') + '), menunggu pasangan datanya';
+    if (kFoto && row && row.ID) CacheService.getScriptCache().put(kFoto, String(row.ID), teks && !/^non-text/i.test(teks) ? 20 : 8);   // salinan kembar datang dalam hitungan detik
   });
   if (!/^obrolan biasa/.test(hasil)) ccHookLog_(m.grup, teks.slice(0, 80) || (lok ? '[lokasi]' : foto ? '[foto]' : ''), 'grup PR -> ' + hasil);
 }
