@@ -767,6 +767,7 @@ function waHookRoute_(e) {
       if (grup) { rel(); const mg = { grup: sender, member: g('member'), pesan: pesan, media: media, ext: g('extension'), filename: g('filename'), lokasi: lokasi, nama: g('name') || g('pushname') }; try { gmSimpan_(mg); } catch (er) { /* abaikan */ } gmTerima_(mg); }   // mengunci sendiri
       else if (!media && !lokasi && typeof gmPrAdmin_ === 'function' && gmPrAdmin_(ccNoHp_(sender), pesan)) { /* jawaban admin atas pertanyaan ODP */ }
       else if (typeof gmPrPribadi_ === 'function' && gmPrPribadi_(ccNoHp_(sender))) { rel(); gmPrTerima_({ grup: ccNoHp_(sender), member: ccNoHp_(sender), nama: g('name') || g('pushname'), pesan: pesan, media: media, ext: g('extension'), filename: g('filename'), lokasi: lokasi }); }   // chat pribadi anggota tim instalasi (tugas PR)
+      else if (!dariGw) { cache.remove(kunci); ccHookLog_(sender, pesan, 'diabaikan (salinan Fonnte: chat client hanya dibaca lewat gateway WA)'); }   // Fonnte tidak membawa file foto & tidak tahu arah pesan; kunci dobel dilepas supaya salinan gateway tidak ikut terbuang
       else if (!media && !lokasi && /^non-text message$/i.test(pesan)) ccTerimaMediaKosong_(ccNoHp_(sender), 'kunci: ' + Object.keys(b).join(','));
       else ccTerima_({ phone: ccNoHp_(sender), pesan: (/^non-text message$/i.test(pesan) ? (lokasi ? '[lokasi] ' + lokasi : media ? '[foto]' : pesan) : pesan), media: media, lokasi: lokasi, ext: g('extension'), nama: g('name') || g('pushname') });
     } finally { rel(); }
