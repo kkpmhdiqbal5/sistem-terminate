@@ -298,8 +298,11 @@ function gmOdpTeks_(teks) {
   const re = /(ODP[\s\-]+[A-Za-z]+[\s\-]+\d+[\s\-]+\d+)\s*(?:\(\s*([^)]*?)\s*\))?/gi; let m;
   while ((m = re.exec(teks))) rows.push({ kode: m[1].replace(/\s+/g, ''), odp: m[2] || '', olt: olt });
   if (!rows.length) return 'tidak ada ODP terbaca';
-  const h = gmKunci(() => tmOdpSimpan_(rows.map(r => ({ odp: r.odp || r.kode, kode: r.kode, olt: r.olt })), 'UPDATE ODP GRUP'));
-  return h.tambah + ' ODP baru, ' + h.ubah + ' diperbarui';
+  // hanya ODP-PRBGN (Perbaungan) dan ODP-PTCRMN (Pantai Cermin); kode lain (mis. RPRPT, LBPKB = Serdang Bedagai) bukan wilayah kita
+  const ok = rows.filter(r => /^ODP-?(PRBGN|PTCRMN)-/i.test(r.kode)), lewat = rows.length - ok.length;
+  if (!ok.length) return 'semua ' + rows.length + ' ODP bukan PRBGN/PTCRMN, dilewati';
+  const h = gmKunci(() => tmOdpSimpan_(ok.map(r => ({ odp: r.odp || r.kode, kode: r.kode, olt: r.olt, pop: /PTCRMN/i.test(r.kode) ? 'PANTAI CERMIN' : 'PERBAUNGAN' })), 'UPDATE ODP GRUP'));
+  return h.tambah + ' ODP baru, ' + h.ubah + ' diperbarui' + (lewat ? ', ' + lewat + ' bukan PRBGN/PTCRMN dilewati' : '');
 }
 // Instalasi / MT: dibaca pembaca laporan teknisi (WaParser.gs) lalu diimpor dengan aturan anti-dobel yang sama dengan halaman Impor
 function gmInstMt_(teks, tgl) {
@@ -309,10 +312,18 @@ function gmInstMt_(teks, tgl) {
   let ex; try { ex = WAParser.ekstrak(teks, { mode: 'campur', ragu: 'lewati', mtHanyaGanti: false }); } catch (e) { return 'pembaca gagal: ' + e.message; }
   const hariIni = tgl || tmIso_(new Date());
   const rows = ex.baris.filter(r => r.sheet === 'Instalasi' || r.sheet === 'MT').map(r => Object.assign({}, r, { tanggal: hariIni }));
-  if (!rows.length) return '';
-  const r = tmImporWA_({ rows: rows }, { user: 'GRUP WA' });
-  if (r.status === 'success') { try { cache.put(ck, '1', 21600); } catch (e) { /* abaikan */ } }
-  return r.status === 'success' ? 'Instalasi/MT: ' + r.message : 'Instalasi/MT gagal: ' + r.message;
+  // blok "(dismental)" di laporan teknisi = perangkat sudah dicabut: itu Terminate, diproses seperti laporan Terminate biasa (dulu terbuang diam-diam)
+  const term = ex.baris.filter(r => r.sheet === 'TERMINATE').map(r => ({ jenis: 'TERMINATE', nama: r.nama, cid: r.cid, odp: r.odp, pop: r.pop || r.popasli, sn: r.sn, psn: r.psn, ket: r.ket, tanggal: hariIni }));
+  if (!rows.length && !term.length) return '';
+  const out = []; let ok = false;
+  if (rows.length) {
+    const r = tmImporWA_({ rows: rows }, { user: 'GRUP WA' });
+    ok = ok || r.status === 'success';
+    out.push(r.status === 'success' ? 'Instalasi/MT: ' + r.message : 'Instalasi/MT gagal: ' + r.message);
+  }
+  if (term.length) { out.push('terminate (dismental): ' + gmRingkas_(gmKunci(() => gmProses_(term, '')))); ok = true; }
+  if (ok) { try { cache.put(ck, '1', 21600); } catch (e) { /* abaikan */ } }
+  return out.join(' | ');
 }
 function gmKunci(fn) { const lock = LockService.getScriptLock(); lock.waitLock(90000); try { return fn(); } finally { lock.releaseLock(); } }
 // uji manual dari halaman Impor: tempel teks laporan
