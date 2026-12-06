@@ -492,10 +492,24 @@ function gmPrAtur_(d) {
   }
   return { status: 'success', mode: ccProp_('PR_TANYA') || 'PENGIRIM', hp: ccProp_('PR_ADMIN_HP'), message: 'Pengaturan pertanyaan Grup PR disimpan.' };
 }
+// satu orang bisa tercatat sebagai nomor HP atau ID samaran WhatsApp (@lid): samakan ke nomor HP bila pemetaannya sudah dikenal, supaya foto & pin orang yang sama tergabung jadi satu data
+function gmMemberKanon_(v) {
+  const t = String(v == null ? '' : v).split('@')[0], d = ccLidDigit_(t);
+  if (!d || d.length !== t.replace(/\D/g, '').length || t.replace(/\D/g, '') !== t) return t || '?';       // bukan angka murni (nama): apa adanya
+  return ccLidCari_(d) || d;
+}
+// kunci pesan memuat ID samaran pengirim, member memuat nomor HP-nya: simpan pasangannya
+function gmPelajariLid_(m) {
+  try {
+    const kj = m.kunci ? JSON.parse(m.kunci) : null, lid = kj && /@lid$/.test(String(kj.participant || '')) ? kj.participant : '', hp = String(m.member || '').split('@')[0];
+    if (lid && /^\d{8,15}$/.test(hp) && ccLidDigit_(lid) !== hp) ccLidSimpan_(lid, hp);
+  } catch (e) { /* kunci tidak terbaca */ }
+}
 function gmPrTerima_(m) {
   const teks = String(m.pesan || '').replace(/[\u200e\u200f]/g, '').trim();
   if (/^🤖/.test(teks)) { ccHookLog_(m.grup, teks.slice(0, 80), 'grup PR: gema pesan bot, diabaikan'); return; }
-  const member = String(m.member || m.nama || '?').split('@')[0], pengirim = String(m.nama || m.member || '?');
+  gmPelajariLid_(m);
+  const member = gmMemberKanon_(String(m.member || m.nama || '?')), pengirim = String(m.nama || m.member || '?');
   const lok = gmKoordinat_(m.lokasi) || gmKoordinat_(teks) || gmKoordinatTautan_(teks);
   const foto = m.media && /^(jpe?g|png|webp)$/i.test(m.ext || 'jpg') ? m.media : '';
   const nm = /nama\s*(?:lama|pelanggan|klien|cust\w*)\s*[:\-]?\s*(.+)/i.exec(teks) || /^[\s\W]*(?:a\/n|an|nama)\s*[:\-]\s*(.+)/im.exec(teks);
@@ -508,7 +522,7 @@ function gmPrTerima_(m) {
   gmKunci(() => {
     tmSheetEnsure_(GM_SH_PR, GM_PR_KOLOM);
     const batas = Date.now() - GM_PR_MENIT * 60000;
-    const milik = tmRead_(GM_SH_PR).filter(r => r.GRUP === m.grup && String(r.MEMBER).split('@')[0] === member && r.WAKTU instanceof Date && r.WAKTU.getTime() >= batas);
+    const milik = tmRead_(GM_SH_PR).filter(r => r.GRUP === m.grup && gmMemberKanon_(r.MEMBER) === member && r.WAKTU instanceof Date && r.WAKTU.getTime() >= batas);
     const tanya = milik.filter(r => r.STATUS === 'TANYA').pop(), baru = milik.filter(r => r.STATUS === 'BARU').pop();
     const jawab = tanya && (tanya.NAMA || tanya.CID) && !lok && !foto && !nm && !cidM && teks.length > 0 && teks.length <= 80 && (/^(ya|iya|y|ok|oke|benar|betul|sesuai)\b/i.test(teks) || /\d/.test(teks));   // data tanpa nama belum ditanya ODP: teks pendek = nama
     if (jawab) {                                                    // balasan atas pertanyaan konfirmasi ODP dari orang yang sama
@@ -521,7 +535,7 @@ function gmPrTerima_(m) {
     const ketPolos = teksPolos && /(rumah|warna|depan|samping|belakang|sebelah|dekat|gang|jalan|\bjl\b|\bgg\b|pagar|toko|warung|\bcat\b)/i.test(teks);     // ciri rumah = keterangan, bukan nama
     const serumpun = lok ? tmRead_(GM_SH_PR).filter(r => r.GRUP === m.grup && r.WAKTU instanceof Date && r.WAKTU.getTime() >= Date.now() - 10 * 60000 && (r.STATUS === 'BARU' || r.STATUS === 'TANYA') && (() => {
       const l = gmPrLok_(r); if (l) return gmJarak_(l.lat, l.lng, lok.lat, lok.lng) <= 150;                  // pin "bagikan lokasi" untuk rumah yang sama (tikor di teks) = satu data
-      return String(r.MEMBER).split('@')[0] === member || r.WAKTU.getTime() >= Date.now() - 3 * 60000;     // teks+foto lalu pin dari orang lain (diteruskan) dalam 3 menit
+      return gmMemberKanon_(r.MEMBER) === member || r.WAKTU.getTime() >= Date.now() - 3 * 60000;     // teks+foto lalu pin dari orang lain (diteruskan) dalam 3 menit
     })()).pop() : null;
     let row = serumpun ? serumpun : (lok && baru && gmPrLok_(baru)) ? null                                         // pin kedua sebelum data pertama selesai: data baru, bukan menimpa
       : baru || (tanpaNama && !lok && (nm || cidM || (teksPolos && mirip && !ketPolos)) ? tanpaNama : (milik.length && !lok && !nm && !cidM ? milik[milik.length - 1] : null));       // foto susulan: ke data terakhir orang yang sama
@@ -533,7 +547,7 @@ function gmPrTerima_(m) {
     if (polos && !ketPolos && !(mirip && row && !row.NAMA && !row.CID)) { hasil = 'obrolan biasa, diabaikan'; return; }
     if (ketPolos && !row) { hasil = 'obrolan biasa, diabaikan'; return; }   // jangan buat baris dari obrolan
     if (!row) {
-      row = { ID: Utilities.getUuid().substring(0, 8).toUpperCase(), WAKTU: new Date(), GRUP: m.grup, PENGIRIM: pengirim, MEMBER: member, NAMA: '', CID: '', KOORDINAT: '', LINKMAPS: '', FOTO: '', KET: '', ODPTERDEKAT: '', JARAKM: '', ODPDATA: '', STATUS: 'BARU' };
+      row = { ID: 'P' + Utilities.getUuid().substring(0, 7).toUpperCase(), WAKTU: new Date(), GRUP: m.grup, PENGIRIM: pengirim, MEMBER: member, NAMA: '', CID: '', KOORDINAT: '', LINKMAPS: '', FOTO: '', KET: '', ODPTERDEKAT: '', JARAKM: '', ODPDATA: '', STATUS: 'BARU' };
       tmAppendObj_(tmSheetEnsure_(GM_SH_PR, GM_PR_KOLOM), row);
     }
     const isi = {};
