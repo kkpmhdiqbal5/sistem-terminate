@@ -42,8 +42,10 @@ function cekChat() {
              ' | WA_TEKNISI: ' + (ccProp_('WA_TEKNISI') || 'belum') + ' | WA_LAPORAN: ' + (ccProp_('WA_LAPORAN') || 'belum'));
   Logger.log('URL WEBHOOK (tempel di pengaturan webhook/auto-reply penyedia WA): ' + url + '?hook=' + ccProp_('WA_HOOK_SECRET'));
 }
+// chat client siap kirim bila pengguna punya WhatsApp gateway (Profil > WhatsApp saya, fitur Chat client); Pengaturan API (Fonnte) hanya cadangan
+function ccChatSiap_() { return !!(CC_GW_USER && typeof gwuAda_ === 'function' && gwuAda_(CC_GW_USER, 'CHAT_CLIENT')) || !!ccApiPilih_('CHAT_CLIENT', 'WA'); }
 function ccKonfig_() {
-  return { status: 'success', wa: !!ccApiPilih_('CHAT_CLIENT', 'WA'), ai: ccAiAktif_('chat'), telegram: ccTgSiap_(),
+  return { status: 'success', wa: ccChatSiap_(), ai: ccAiAktif_('chat'), telegram: ccTgSiap_(),
            waTeknisi: !!ccApiPilih_('TEKNISI', 'WA'), waLaporan: !!ccApiPilih_('LAPORAN', 'WA'),
            teknisi: ccTujuan_('TEKNISI'), laporan: ccTujuan_('LAPORAN'), teksAwal: CC.TEKS_AWAL, maxKirim: CC.MAX_KIRIM, maxHari: CC.MAX_HARI, sisaHari: ccSisaHari_() };
 }
@@ -634,7 +636,7 @@ function ccKirimClient2_(d, au) {
   if (items.length > sisa) return tmErr_('Batas ' + CC.MAX_HARI + ' pesan ke client per hari. Sisa kuota hari ini: ' + sisa + '. Kurangi pilihan atau lanjutkan besok.');
   let tpl = String(d.pesan || '').trim() || CC.TEKS_AWAL;
   if (tpl.length > 900) return tmErr_('Pesan terlalu panjang (maks 900 huruf).');
-  if (!ccApiPilih_('CHAT_CLIENT', 'WA')) return tmErr_('Belum ada API WhatsApp berfungsi "Chat client". Atur di Profil > Pengaturan API.');
+  if (!ccChatSiap_()) return tmErr_('Belum ada WhatsApp berfungsi "Chat client". Sambungkan di Profil > WhatsApp saya dan centang fitur Chat client.');
   const mulai = Date.now();
   const hasil = { terkirim: 0, dilewati: [] }, sudahHp = {};
   const chatSh = tmSheetEnsure_(CC.SH.CHAT, CC_KEYS_CHAT);

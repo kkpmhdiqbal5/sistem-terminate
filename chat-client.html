@@ -135,7 +135,7 @@
       <div id="chatMsg"></div>
       <div class="d-flex gap-2"><textarea id="chatTeks" rows="2" class="form-control form-control-dark" placeholder="Tulis balasan untuk client..." maxlength="900"></textarea>
         <button id="chatKirim" class="btn btn-success fw-bold">Kirim</button></div>
-      <div class="kecil mt-1">Terkirim lewat WhatsApp API "Chat client" dan dihitung dalam batas pesan per hari.</div>
+      <div class="kecil mt-1">Terkirim lewat WhatsApp saya (fitur Chat client) dan dihitung dalam batas pesan per hari.</div>
     </div>
     </div>
   </div>
@@ -171,7 +171,7 @@
       $('pesan').value = k.teksAwal; $('maksKirim').textContent = k.maxKirim; $('sisaHari').textContent = k.sisaHari; $('maxHari').textContent = k.maxHari;
       $('badgeAI').innerHTML = k.ai ? '<span class="badge bg-success">Bot AI aktif</span>' : '<span class="badge bg-secondary">Bot kata kunci (AI belum diatur)</span>';
       var w = [];
-      if (!k.wa) w.push('Belum ada API WhatsApp berfungsi "Chat client" (admin tertinggi: Profil > Pengaturan API).');
+      if (!k.wa) w.push('Belum ada WhatsApp berfungsi "Chat client": sambungkan di Profil > WhatsApp saya dan centang fitur Chat client.');
       if (!k.telegram) w.push('Telegram belum diatur (opsional).');
       if (w.length) pesan('info', w.join('\n'), 'warning');
       var t = ''; try { t = localStorage.getItem('tujuan_wa_teknisi') || ''; } catch (e) {}

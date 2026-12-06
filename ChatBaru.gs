@@ -25,9 +25,9 @@ function ccHookLog_(phone, isi, hasil) {
   } catch (e) { Logger.log('hook log: ' + e.message); }
 }
 function ccDiag_() {
-  const sec = ccProp_('WA_HOOK_SECRET'), e = ccApiPilih_('CHAT_CLIENT', 'WA');
-  let device = e ? '' : 'Belum ada API WhatsApp berfungsi "Chat client".';
-  if (e) {
+  const sec = ccProp_('WA_HOOK_SECRET'), e = ccApiPilih_('CHAT_CLIENT', 'WA'), gw = typeof ccChatSiap_ === 'function' && !!(CC_GW_USER && typeof gwuAda_ === 'function' && gwuAda_(CC_GW_USER, 'CHAT_CLIENT'));
+  let device = gw ? 'Chat client lewat WhatsApp saya (gateway), sudah tersambung.' : e ? '' : 'Belum ada WhatsApp berfungsi "Chat client".';
+  if (e && !gw) {
     try {
       const res = UrlFetchApp.fetch('https://api.fonnte.com/device', { method: 'post', headers: { Authorization: e.token }, muteHttpExceptions: true });
       const j = JSON.parse(res.getContentText());
