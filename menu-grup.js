@@ -13,14 +13,11 @@
       { h: "terminate-edit.html", ic: "✏️", t: "Edit", p: "TEDIT" },
       { h: "terminate-laporan.html", ic: "📋", t: "Laporan", p: "TLAPORAN" },
       { h: "terminate-full.html", ic: "🗂️", t: "Data Penuh", p: "TDATA", admin: true },
-      { h: "chat-client.html", ic: "💬", t: "Chat Client", p: "TCHAT" },
-      { h: "perlu-kunjungan.html", ic: "🏠", t: "Perlu Kunjungan" }] },       // semua akun boleh melihat
+      { h: "chat-client.html", ic: "💬", t: "Chat Client", p: "TCHAT" } ] },
     { id: "dashboard", ic: "📊", t: "Dashboard", items: [
-      { h: "admin.html", ic: "📊", t: "Dashboard", p: "DASHBOARD" },
+      { h: "admin.html", ic: "📊", t: "Dashboard", p: "DASHBOARD", alt: ["perlu-kunjungan.html"] },
       { h: "search.html?sumber=TERMINATE", ic: "🔎", t: "Cari Terminate", p: "DATAADMIN" },
-      { h: "search.html?sumber=CLIENT", ic: "👥", t: "Cari Client", p: "DATAADMIN" },
-      { h: "lanjut-menunggu.html", ic: "🧾", t: "Lanjut", admin: true },     // khusus superadmin: tab Menunggu dilapor / Sudah dilapor
-      { h: "perlu-kunjungan.html", ic: "🏠", t: "Perlu Kunjungan" }] },       // semua akun boleh melihat
+      { h: "search.html?sumber=CLIENT", ic: "👥", t: "Cari Client", p: "DATAADMIN" }] },
     { id: "admin", ic: "⚙️", t: "Admin", admin: true, items: [            // sisa fitur admin
       { h: "terminate-impor.html", ic: "📥", t: "Impor WhatsApp", p: "TIMPOR" },
       { h: "bersih-data.html", ic: "🧹", t: "Bersihkan Data", p: "TIMPOR" },

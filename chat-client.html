@@ -18,6 +18,7 @@
     .nama{font-weight:600;color:#fff}.kecil{font-size:.74rem;color:#94a3b8}
     .nav-tabs .nav-link{color:#94a3b8}.nav-tabs .nav-link.active{background:#1c2541;color:#fff;border-color:#2a385b #2a385b #1c2541}
     .nav-tabs{border-color:#2a385b}
+    .thumb{width:84px;height:84px;object-fit:cover;border-radius:8px;border:1px solid #2a385b}
     .foto{width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid #3a506b}
   </style>
 </head>
@@ -27,6 +28,7 @@
     <ul class="nav nav-tabs mb-3">
       <li class="nav-item"><button class="nav-link active" data-tab="kirim">☑️ Pilih &amp; Kirim</button></li>
       <li class="nav-item"><button class="nav-link" data-tab="status">💬 Balasan Client</button></li>
+      <li class="nav-item d-none" id="liLanjut"><button class="nav-link" data-tab="lanjut">🧾 Lanjut</button></li>
     </ul>
 
     <!-- TAB 1 -->
@@ -76,6 +78,23 @@
 
       <div class="card-custom mb-4" id="daftar"></div>
       <div id="lagi" class="text-center mb-4"></div>
+    </div>
+
+    <!-- TAB 3: Lanjut (superadmin) -->
+    <div id="tab-lanjut" class="d-none">
+    <div class="card-custom p-3 mb-3">
+      <div class="fw-bold text-white mb-1">🧾 Lanjut</div>
+      <div class="d-flex gap-2 mb-2"><button id="ljTabM" class="btn btn-sm btn-info fw-bold">Menunggu dilapor</button><button id="ljTabS" class="btn btn-sm btn-outline-light">Sudah dilapor</button></div>
+      <div class="kecil mb-2">Client yang <b>lanjut berlangganan</b> dan sudah mengirim foto bukti. Khusus superadmin: masukkan ke laporan, lalu datanya pindah ke halaman <b>Sudah dilapor</b> dan tertulis di sheet LANJUT BERLANGGANAN.</div>
+      <div class="row g-2">
+        <div class="col-8"><input id="ljCari" class="form-control form-control-dark" placeholder="Cari nama / CID / ODP / nomor HP..."></div>
+        <div class="col-4"><button id="ljMuat" class="btn btn-info btn-sm w-100 fw-bold py-2">🔄 Muat</button></div>
+      </div>
+      <div id="ljAksi" class="d-flex gap-2 mt-2"><button id="ljSemua" class="btn btn-outline-light btn-sm">Pilih semua</button><button id="ljLapor" class="btn btn-warning btn-sm fw-bold">Masukkan yang dicentang ke laporan</button></div>
+      <div id="ljPesan" class="mt-2"></div>
+    </div>
+    <div id="ljJumlah" class="small text-info mb-2"></div>
+    <div id="ljDaftar"></div>
     </div>
 
     <!-- TAB 2 -->
@@ -138,7 +157,9 @@
         document.querySelectorAll('[data-tab]').forEach(function (x) { x.classList.toggle('active', x === b); });
         $('tab-kirim').classList.toggle('d-none', b.dataset.tab !== 'kirim');
         $('tab-status').classList.toggle('d-none', b.dataset.tab !== 'status');
+        $('tab-lanjut').classList.toggle('d-none', b.dataset.tab !== 'lanjut');
         if (b.dataset.tab === 'status') muatStatus();
+        if (b.dataset.tab === 'lanjut' && window.ljMuatAwal) window.ljMuatAwal();
       };
     });
 
@@ -459,6 +480,51 @@
     };
     $('btnMuat').onclick = muatStatus;
     muat();
+  </script>
+  <script>
+    // ----- tab Lanjut (khusus superadmin): bukti lanjut berlangganan, menunggu / sudah dilapor
+    if (Auth.get() && Auth.get().role === 'ADMIN') {
+      document.getElementById('liLanjut').classList.remove('d-none');
+      (function () {
+        var $ = function (id) { return document.getElementById(id); }, esc = TMC.esc, DATA = [], JENIS = 'menunggu';
+        function pesan(t, j) { $('ljPesan').innerHTML = t ? '<div class="alert alert-' + j + ' py-2 mb-0 small">' + esc(t) + '</div>' : ''; }
+        function foto(u) { var t = TMC.thumb(u, 200); return t ? '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img class="thumb" src="' + esc(t) + '" alt="Foto"></a>' : '<div class="thumb d-flex align-items-center justify-content-center text-secondary small">tanpa foto</div>'; }
+        function deb(f, t) { var h; return function () { clearTimeout(h); h = setTimeout(f, t || 250); }; }
+        function cocok(x) { var q = $('ljCari').value.trim().toLowerCase(); return !q || [x.nama, x.cid, x.odp, x.pop, x.phone].join(' ').toLowerCase().indexOf(q) >= 0; }
+        function wa(p) { return p ? '<a href="https://wa.me/' + esc(p.replace(/\D/g, '')) + '" target="_blank" rel="noopener" class="text-success">' + esc(p) + '</a>' : ''; }
+        function muat() {
+          $('ljDaftar').innerHTML = '<div class="text-secondary small">Memuat...</div>';
+          TMC.api('terminateLanjutDaftar', { jenis: JENIS }).then(function (r) {
+            if (!r || r.status !== 'success') { $('ljDaftar').innerHTML = ''; return pesan((r && r.message) || 'Gagal memuat.', 'danger'); }
+            pesan(''); DATA = r.data || []; gambar();
+          }).catch(function () { pesan('Gagal terhubung ke server.', 'danger'); });
+        }
+        function gambar() {
+          var L = DATA.filter(cocok); $('ljJumlah').textContent = L.length + ' dari ' + DATA.length + ' client';
+          $('ljDaftar').innerHTML = L.length ? L.map(function (x, i) {
+            return '<div class="card-custom p-3 mb-2"><div class="d-flex gap-3">' + (JENIS === 'menunggu' ? '<input type="checkbox" class="form-check-input mt-1 pilih" data-i="' + DATA.indexOf(x) + '">' : '') + foto(x.bukti) + '<div class="small flex-grow-1"><div class="fw-bold text-white">' + esc(x.nama || '(tanpa nama)') + '</div>' +
+              '<div class="text-secondary">CID ' + esc(x.cid) + ' | ' + esc(x.odp || '-') + ' | ' + esc(x.pop || '-') + '</div><div>' + wa(x.phone) + '</div>' + (x.waktu ? '<div class="kecil">' + esc(x.waktu) + '</div>' : '') + (JENIS === 'menunggu' ? '<button class="btn btn-sm btn-warning fw-bold mt-1" onclick="ljLapor([' + DATA.indexOf(x) + '])">Masukkan ke laporan</button>' : '') + '</div></div></div>';
+          }).join('') : '<div class="text-secondary small">Tidak ada data.</div>';
+        }
+        window.ljLapor = lapor;
+        function lapor(idx) {
+          if (!idx.length) return pesan('Centang client dulu.', 'warning');
+          if (!confirm('Masukkan ' + idx.length + ' client lanjut ke laporan?')) return;
+          pesan('Memproses...', 'info');
+          TMC.api('terminateChatLapor', { items: idx.map(function (i) { return { phone: DATA[i].phone, cid: DATA[i].cid }; }) }).then(function (r) {
+            pesan((r && r.message) || 'Selesai.', r && r.status === 'success' ? 'success' : 'danger'); muat();
+          }).catch(function () { pesan('Gagal terhubung ke server.', 'danger'); });
+        }
+        $('ljLapor').onclick = function () { lapor([].slice.call(document.querySelectorAll('#tab-lanjut .pilih:checked')).map(function (e) { return +e.getAttribute('data-i'); })); };
+        function tab(j) {
+          JENIS = j; $('ljTabM').className = 'btn btn-sm fw-bold ' + (j === 'menunggu' ? 'btn-info' : 'btn-outline-light'); $('ljTabS').className = 'btn btn-sm fw-bold ' + (j === 'sudah' ? 'btn-info' : 'btn-outline-light');
+          $('ljAksi').style.display = j === 'menunggu' ? '' : 'none'; muat();
+        }
+        $('ljTabM').onclick = function () { tab('menunggu'); }; $('ljTabS').onclick = function () { tab('sudah'); };
+        $('ljSemua').onclick = function () { var a = document.querySelectorAll('#tab-lanjut .pilih'), on = [].some.call(a, function (e) { return !e.checked; }); [].forEach.call(a, function (e) { e.checked = on; }); };
+        $('ljCari').addEventListener('input', deb(gambar)); $('ljMuat').onclick = muat; window.ljMuatAwal = muat;
+      })();
+    }
   </script>
 </body>
 </html>

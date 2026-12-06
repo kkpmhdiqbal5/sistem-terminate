@@ -45,7 +45,7 @@
   <!-- Top Bar -->
   <div class="top-bar d-flex justify-content-between align-items-center mb-3">
     <div class="fw-bold fs-6 text-white" id="headerTitle">💻 Alat Menunggu Verif (Baris 1)</div>
-    <div class="d-flex align-items-center gap-2"><button onclick="toggleTampilanSheet()" id="btnToggleSheet" class="btn btn-sm btn-outline-warning fw-bold px-3">Lihat Data Terverifikasi (Baris 2)</button></div>
+    <div class="d-flex align-items-center gap-2"><a href="perlu-kunjungan.html" class="btn btn-sm btn-outline-info fw-bold px-3">🏠 Perlu Kunjungan</a><button onclick="toggleTampilanSheet()" id="btnToggleSheet" class="btn btn-sm btn-outline-warning fw-bold px-3">Lihat Data Terverifikasi (Baris 2)</button></div>
   </div>
 
   <div class="container-fluid px-3">
@@ -234,7 +234,7 @@
         
         let linkRumah = row.foto_rumah_url !== "-" ? `<a href="${row.foto_rumah_url}" target="_blank" class="text-info text-decoration-none fw-bold">Lihat</a>` : "-";
         let linkAlat = row.foto_alat_url !== "-" ? `<a href="${row.foto_alat_url}" target="_blank" class="text-info text-decoration-none fw-bold">Lihat</a>` : "-";
-        let linkMaps = row.sherlock && row.sherlock.includes(",") ? `<a href="https://www.google.com/maps?q=${row.sherlock}" target="_blank" class="text-warning text-decoration-none">📍 Maps</a>` : "-";
+        let mp = mapsAdmin(row), linkMaps = mp !== "-" ? `<a href="${mp}" target="_blank" class="text-warning text-decoration-none">📍 Maps</a>` : "-";
 
         let chkDisplay = `<td><input type="checkbox" class="form-check-input row-check" value="${index}"></td>`;
         
