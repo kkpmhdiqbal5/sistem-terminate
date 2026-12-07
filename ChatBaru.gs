@@ -478,7 +478,7 @@ function ccDaftarKunjungan_(au) {
 function ccReaksiClient_(phone, emoji, dariSaya) {
   if (!dariSaya) return 'reaksi dari client, diabaikan';
   if (!emoji) return 'reaksi dicabut / kosong, diabaikan';
-  if (!/^(\uD83D\uDC4D|\u2705|\u2714|\u2611)/.test(String(emoji))) return 'reaksi ' + emoji + ' bukan tanda diambil (hanya \uD83D\uDC4D / \u2705), diabaikan';
+  if (!/^(\uD83D\uDC4D|\u2705|\u2714|\u2611|\uD83C\uDD97|\uD83D\uDC4C)/.test(String(emoji))) return 'reaksi ' + emoji + ' bukan tanda diambil (yang diterima: \uD83D\uDC4D \u2705 \u2714 \u2611 \uD83C\uDD97 \uD83D\uDC4C), diabaikan';
   const rows = tmRead_(CC.SH.CHAT).filter(r => String(r.PHONE) === phone && tmCidDigit_(r.CID) && ['MINTA_FOTO', 'FOTO_DITERIMA', 'BERHENTI', 'SIAP_DIAMBIL'].indexOf(String(r.STATUS)) >= 0);
   if (!rows.length) return 'reaksi ' + emoji + ': tidak ada client berhenti di chat ini, diabaikan';
   rows.forEach(r => {

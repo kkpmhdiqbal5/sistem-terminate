@@ -689,7 +689,7 @@ function gmPrPerbarui_() {
 // reaksi (emoji) yang dipasang orang langsung di WhatsApp pada pesan data = data itu sudah diambil
 function gmPrReaksiMasuk_(idPesan, emoji, grup) {
   if (!idPesan || !emoji) return 'reaksi dicabut / kosong, diabaikan';
-  if (!/^(\uD83D\uDC4D|\u2705|\u2714|\u2611)/.test(String(emoji))) return 'reaksi ' + emoji + ' bukan tanda diambil (hanya \uD83D\uDC4D / \u2705), diabaikan';
+  if (!/^(\uD83D\uDC4D|\u2705|\u2714|\u2611|\uD83C\uDD97|\uD83D\uDC4C)/.test(String(emoji))) return 'reaksi ' + emoji + ' bukan tanda diambil (yang diterima: \uD83D\uDC4D \u2705 \u2714 \u2611 \uD83C\uDD97 \uD83D\uDC4C), diabaikan';
   const r = tmRead_(GM_SH_PR).filter(x => (!grup || x.GRUP === grup) && String(x.KUNCI || '').indexOf('"' + idPesan + '"') >= 0).pop();
   if (!r) return 'reaksi pada pesan yang bukan data PR, diabaikan';
   return gmKunci(() => {
