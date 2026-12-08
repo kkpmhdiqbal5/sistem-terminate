@@ -29,7 +29,13 @@ async function kirimWA(jid, isi) {
   terkirimKu.set(mid, null);
   if (terkirimKu.size > 500) terkirimKu.delete(terkirimKu.keys().next().value);      // shortcut: simpan 500 pesan terakhir saja (memori)
   try { const r = await sockAktif.sendMessage(jid, isi, { messageId: mid }); terkirimKu.set(mid, r); return r; }
-  catch (e) { terkirimKu.delete(mid); throw e; }
+  catch (e) {
+    terkirimKu.delete(mid);
+    if (!/bad-request/.test(String(e.message))) throw e;
+    // WhatsApp menolak id buatan kita (versi Baileys berubah): kirim dengan id bawaan, lalu catat id-nya agar gema tetap dilewati
+    console.log('kirim: id buatan ditolak, ulangi dengan id bawaan');
+    const r = await sockAktif.sendMessage(jid, isi); if (r && r.key && r.key.id) terkirimKu.set(r.key.id, r); return r;
+  }
 }
 http.createServer((req, res) => {
   if ((req.url || '').split('?')[0] === '/status') {                                  // dibaca Apps Script: {tersambung, qr}
