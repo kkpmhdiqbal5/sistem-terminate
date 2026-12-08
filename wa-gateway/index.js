@@ -80,7 +80,7 @@ http.createServer((req, res) => {
           await kirimWA(jid, /^image\//.test(mime) || (!f.base64 && !f.mimetype) ? { image: sumber, caption: teks } : { document: sumber, mimetype: mime, fileName: f.filename || 'dokumen', caption: teks });
         }
         res.writeHead(200, { 'Content-Type': 'application/json' }); res.end('{"status":"ok"}');
-      } catch (e) { console.log('kirim gagal:', String(e.message)); res.writeHead(500); res.end(String(e.message)); }
+      } catch (e) { console.log('kirim gagal:', String(e.message), String(e.stack || '').split('\n').slice(1, 6).join(' | ')); res.writeHead(500); res.end(String(e.message)); }
     });
     return;
   }
