@@ -53,8 +53,13 @@ http.createServer((req, res) => {
         const b = JSON.parse(raw || '{}'), to = String(b.to || '').trim(), teks = String(b.message || '').trim();
         if (!to || !teks) { res.writeHead(400); return res.end('to dan message wajib'); }
         if (!sockAktif || !tersambung) { res.writeHead(503); return res.end('gateway belum tersambung'); }
-        const jid = /@/.test(to) ? to : to.replace(/\D/g, '').replace(/^0/, '62') + '@s.whatsapp.net';
+        let jid = /@/.test(to) ? to : to.replace(/\D/g, '').replace(/^0/, '62') + '@s.whatsapp.net';
         const f = b.file || (b.url ? { url: String(b.url) } : null);                  // file: {base64, mimetype, filename} atau url https
+        if (!/@g\.us$/.test(jid)) {                                                   // nomor harus terdaftar; pakai id kanonik dari WhatsApp (menghindari "bad-request")
+          const cek = await sockAktif.onWhatsApp(jid).catch(() => null);
+          if (cek && !cek.length) { res.writeHead(404); return res.end('nomor tidak terdaftar di WhatsApp: ' + jid.split('@')[0]); }
+          if (cek && cek[0] && cek[0].jid) jid = cek[0].jid;
+        }
         if (!f) await kirimWA(jid, { text: teks });
         else {
           const sumber = f.base64 ? Buffer.from(f.base64, 'base64') : { url: f.url }, mime = f.mimetype || 'application/octet-stream';
@@ -62,7 +67,7 @@ http.createServer((req, res) => {
           await kirimWA(jid, /^image\//.test(mime) || (!f.base64 && !f.mimetype) ? { image: sumber, caption: teks } : { document: sumber, mimetype: mime, fileName: f.filename || 'dokumen', caption: teks });
         }
         res.writeHead(200, { 'Content-Type': 'application/json' }); res.end('{"status":"ok"}');
-      } catch (e) { res.writeHead(500); res.end(String(e.message)); }
+      } catch (e) { console.log('kirim gagal:', String(e.message)); res.writeHead(500); res.end(String(e.message)); }
     });
     return;
   }
