@@ -34,7 +34,14 @@ async function kirimWA(jid, isi) {
     if (!/bad-request/.test(String(e.message))) throw e;
     // WhatsApp menolak id buatan kita (versi Baileys berubah): kirim dengan id bawaan, lalu catat id-nya agar gema tetap dilewati
     console.log('kirim: id buatan ditolak, ulangi dengan id bawaan');
-    const r = await sockAktif.sendMessage(jid, isi); if (r && r.key && r.key.id) terkirimKu.set(r.key.id, r); return r;
+    try { const r = await sockAktif.sendMessage(jid, isi); if (r && r.key && r.key.id) terkirimKu.set(r.key.id, r); return r; }
+    catch (e2) {
+      if (!/bad-request/.test(String(e2.message))) throw e2;
+      // sesi enkripsi ke nomor ini mungkin rusak/usang: paksa buat ulang sesi lalu kirim sekali lagi tanpa cache perangkat
+      console.log('kirim: bad-request lagi, paksa sesi baru untuk', jid, JSON.stringify(e2.output || e2.data || null).slice(0, 200));
+      await sockAktif.assertSessions([jid], true);
+      const r = await sockAktif.sendMessage(jid, isi, { useUserDevicesCache: false }); if (r && r.key && r.key.id) terkirimKu.set(r.key.id, r); return r;
+    }
   }
 }
 http.createServer((req, res) => {
