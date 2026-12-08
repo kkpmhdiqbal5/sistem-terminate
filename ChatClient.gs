@@ -44,8 +44,10 @@ function cekChat() {
 }
 // chat client siap kirim bila pengguna punya WhatsApp gateway (Profil > WhatsApp saya, fitur Chat client); Pengaturan API (Fonnte) hanya cadangan
 function ccChatSiap_() { return !!(CC_GW_USER && typeof gwuAda_ === 'function' && gwuAda_(CC_GW_USER, 'CHAT_CLIENT')) || !!ccApiPilih_('CHAT_CLIENT', 'WA'); }
+// penjelasan singkat (tanpa kunci) kenapa chat client belum siap: akun login + status tiap WhatsApp-nya
+function ccGwInfo_() { return 'akun "' + CC_GW_USER + '": ' + (gwuList_(CC_GW_USER).map(g => (g.nama || '?') + ' [' + (g.status || 'tanpa status') + (g.url ? '' : ', tanpa URL') + ', fitur ' + (g.fitur ? g.fitur.join('/') : 'semua') + ']').join('; ') || 'tidak punya WhatsApp'); }
 function ccKonfig_() {
-  return { status: 'success', wa: ccChatSiap_(), ai: ccAiAktif_('chat'), telegram: ccTgSiap_(),
+  return { status: 'success', wa: ccChatSiap_(), gwInfo: ccGwInfo_(), ai: ccAiAktif_('chat'), telegram: ccTgSiap_(),
            waTeknisi: !!ccApiPilih_('TEKNISI', 'WA'), waLaporan: !!ccApiPilih_('LAPORAN', 'WA'),
            teknisi: ccTujuan_('TEKNISI'), laporan: ccTujuan_('LAPORAN'), teksAwal: CC.TEKS_AWAL, maxKirim: CC.MAX_KIRIM, maxHari: CC.MAX_HARI, sisaHari: ccSisaHari_() };
 }
