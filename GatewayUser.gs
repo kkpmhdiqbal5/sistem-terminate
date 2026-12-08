@@ -91,7 +91,7 @@ function gwuHapus_(au, d) {
 }
 // WhatsApp yang terhubung & mendukung fitur ini
 function gwuPilih_(user, fungsi, gid) {
-  const l = gwuList_(user).filter(g => g.url && g.status === 'TERHUBUNG');
+  const l = gwuList_(user).filter(g => g.url && g.status !== 'MEMBUAT');   // status tersimpan baru diperbarui saat Profil dibuka; data lama bisa tanpa status
   return (gid && l.filter(g => g.id === gid)[0]) || l.filter(g => (g.fitur || Object.keys(GWU_FITUR)).indexOf(fungsi) >= 0)[0] || null;
 }
 function gwuAda_(user, fungsi) { return !!gwuPilih_(user, fungsi || 'LAPORAN'); }
