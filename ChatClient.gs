@@ -656,7 +656,7 @@ function ccKirimClient2_(d, au) {
     const pesan = tpl.replace(/\{nama\}/g, x.nama || 'Pelanggan').replace(/\{cid\}/g, x.cid).replace(/\{odp\}/g, x.odp || '');
     sudahHp[x.hp] = 1; CacheService.getScriptCache().put('kirim_' + x.hp, '1', 120);
     CC_KANAL_BARU = true; let r; try { r = waKirim_(x.hp, pesan, 'CHAT_CLIENT'); } finally { CC_KANAL_BARU = false; }       // pesan awal: jalur dipilih ulang (admin utama = Fonnte bila dipilih di Pengaturan API)
-    if (!r.ok) { skip('gagal kirim: ' + r.msg); if (/token|disconnect|device/i.test(r.msg)) break; continue; }
+    if (!r.ok) { CacheService.getScriptCache().remove('kirim_' + x.hp); skip('gagal kirim: ' + r.msg); if (/token|disconnect|device/i.test(r.msg)) break; continue; }
     const baru = { PHONE: x.hp, CID: x.cid, NAMA: x.nama, ODP: x.odp, POP: x.pop, STATUS: 'MENUNGGU_BALASAN', WAKTUKIRIM: new Date(), PESANTERAKHIR: pesan.slice(0, 120), DIKIRIMOLEH: au.user, DIKIRIMAPI: r.api || '' };
     if (lama) tmUpdateRows_(CC.SH.CHAT, r2 => String(r2.PHONE) === x.hp && tmCidDigit_(r2.CID) === x.cid, baru);
     else tmAppendObj_(chatSh, baru);
